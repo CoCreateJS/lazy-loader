@@ -1,3 +1,13 @@
+# [3.0.0](https://github.com/CoCreateJS/lazy-loader/compare/v2.0.2...v3.0.0) (2026-12-04)
+
+
+* feat!: use camelCase identity fields ([e63b9ea](https://github.com/CoCreateJS/lazy-loader/commit/e63b9eae77e5277da2d3f816be8a5d193140166e))
+
+
+### BREAKING CHANGES
+
+* Replace organization_id and user_id contracts with organizationId and userId.
+
 ## [2.0.2](https://github.com/CoCreateJS/lazy-loader/compare/v2.0.1...v2.0.2) (2026-11-07)
 
 
