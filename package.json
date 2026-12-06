@@ -1,16 +1,17 @@
 {
   "name": "@cocreate/lazy-loader",
   "version": "3.0.0",
-  "description": "A simple lazy-loader component in vanilla javascript. Easily configured using HTML5 data-attributes and/or JavaScript API.",
+  "description": "Browser utility for loading registered component code when matching HTML elements or attributes appear, including dynamically added content.",
   "keywords": [
-    "lazy-loader",
-    "low-code",
-    "realtime",
-    "realtime-framework",
-    "collaboration",
-    "shared-editing",
-    "html5-framework",
-    "javascript-framework"
+    "javascript",
+    "browser",
+    "lazy-loading",
+    "dynamic-import",
+    "code-splitting",
+    "dom",
+    "components",
+    "performance",
+    "cocreatejs"
   ],
   "publishConfig": {
     "access": "public"
