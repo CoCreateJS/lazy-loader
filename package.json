@@ -38,10 +38,10 @@
   "type": "module",
   "main": "./src/index.js",
   "dependencies": {
-    "@cocreate/observer": "^3.0.0"
+    "@cocreate/observer": "^3.0.1"
   },
   "devDependencies": {
-    "@cocreate/webpack": "^3.0.0"
+    "@cocreate/webpack": "^3.0.1"
   },
   "allowScripts": {
     "@cocreate/config@1.13.4": true,
