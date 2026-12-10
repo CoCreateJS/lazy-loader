@@ -1,6 +1,6 @@
 {
   "name": "@cocreate/lazy-loader",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "Browser utility for loading registered component code when matching HTML elements or attributes appear, including dynamically added content.",
   "keywords": [
     "javascript",

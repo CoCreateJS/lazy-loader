@@ -1,3 +1,10 @@
+## [3.0.2](https://github.com/CoCreateJS/lazy-loader/compare/v3.0.1...v3.0.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* update CoCreate dependency ranges ([9c5588c](https://github.com/CoCreateJS/lazy-loader/commit/9c5588cad8ea39b5b2443d07f7ae0991415cec1e))
+
 ## [3.0.1](https://github.com/CoCreateJS/lazy-loader/compare/v3.0.0...v3.0.1) (2026-12-10)
 
 
