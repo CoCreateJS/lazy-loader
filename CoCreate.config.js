@@ -6,7 +6,6 @@ module.exports = {
         {
             "array": "files",
             "object": {
-                "_id": "637ca44750234ef1671ce319",
                 "name": "index.html",
                 "path": "/docs/lazy-loader",
                 "pathname": "/docs/lazy-loader/index.html",
