@@ -1,23 +1,12 @@
 import observer from "@cocreate/observer";
 
-function listen(name, callback, selector) {
+const registrations = new Map();
+
+function listen(name, selector) {
 	const addedNodesObserverName = name + "LazyloadAddedNodesObserver";
 	const attributesObserverName = name + "LazyloadAttributesObserver";
-	async function observerCallback(mutation) {
-		observer.uninit(addedNodesObserverName);
-		observer.uninit(attributesObserverName);
-
-		if (!window.CoCreate) window.CoCreate = {};
-
-		if (window.CoCreate[name]) return;
-		window.CoCreate[name] = {};
-		// observer.uninit(name);
-
-		const module = await callback();
-		// observer.uninit(name);
-		window.CoCreate[name] = module.default || module;
-
-		dispatchComponentLoaded(name);
+	function observerCallback() {
+		load(name).catch(error => console.error("error lazy loading chunk: ", error));
 	}
 
 	observer.init({
@@ -52,41 +41,48 @@ function listen(name, callback, selector) {
 		});
 }
 
-// ToDo: accept an array of items and lazyLoad or load then fire CoCreateLoaded event
-/**
- *
- * @public
- * @environment client
- */
 export async function lazyLoad(name, selector, callback) {
-	try {
-		if (document.querySelector(selector)) {
-			await dependency(name, await callback());
-		} else {
-			listen(name, callback, selector);
-		}
-	} catch (error) {
-		console.error("error lazy loading chunck: ", error);
+	if (!window.CoCreate) window.CoCreate = {};
+	if (window.CoCreate[name] !== undefined) return window.CoCreate[name];
+	if (!registrations.has(name)) {
+		registrations.set(name, { callback, pending: undefined });
+		if (selector && !document.querySelector(selector)) listen(name, selector);
 	}
-
+	if (selector && document.querySelector(selector)) return load(name);
 }
 
-/**
- *
- * @public
- * @environment client
- */
-export async function dependency(name, promise) {
-	try {
-		let component = await promise;
-		if (!window.CoCreate) window.CoCreate = {};
-		if (!window.CoCreate[name]) {
-			window.CoCreate[name] = component.default || component;
-			dispatchComponentLoaded(name);
-		}
-	} catch (error) {
-		console.error("error loading dependency chunck: ", error);
+function cleanup(name) {
+	observer.uninit(name + "LazyloadAddedNodesObserver");
+	observer.uninit(name + "LazyloadAttributesObserver");
+	registrations.delete(name);
+}
+
+export function load(name) {
+	const registration = registrations.get(name);
+	if (registration?.pending) return registration.pending;
+	if (window.CoCreate?.[name] !== undefined) {
+		if (registration) cleanup(name);
+		return window.CoCreate[name];
 	}
+	if (!registration) return;
+	registration.pending = Promise.resolve()
+		.then(() => dependency(name, registration.callback()))
+		.then(component => {
+			cleanup(name);
+			return component;
+		})
+		.finally(() => { registration.pending = undefined; });
+	return registration.pending;
+}
+
+export async function dependency(name, promise) {
+	if (!window.CoCreate) window.CoCreate = {};
+	const existing = window.CoCreate[name];
+	const component = await promise;
+	if (window.CoCreate[name] === undefined)
+		window.CoCreate[name] = component.default ?? component;
+	if (existing === undefined) dispatchComponentLoaded(name);
+	return window.CoCreate[name];
 }
 
 function dispatchComponentLoaded(name) {
