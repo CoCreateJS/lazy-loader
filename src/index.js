@@ -57,7 +57,10 @@ export async function lazyLoad(name, selector, callback) {
 				return Promise.resolve(window.CoCreate[name]);
 
 			pending = Promise.resolve()
-				.then(() => dependency(name, definition.callback()))
+				.then(() => {
+					if (window.CoCreate[name] !== definition) return window.CoCreate[name];
+					return dependency(name, Promise.resolve().then(() => definition.callback()));
+				})
 				.finally(() => { pending = undefined; });
 			return pending;
 		}
@@ -84,13 +87,19 @@ export async function dependency(name, promise) {
 	window.CoCreate ??= {};
 	const existing = window.CoCreate[name];
 	const component = await promise;
-	if (window.CoCreate[name] === undefined ||
-		(window.CoCreate[name] === existing && isDefinition(existing))) {
+	const current = window.CoCreate[name];
+	const definition = isDefinition(existing) ? existing :
+		isDefinition(current) ? current : undefined;
+	if (current === undefined || current === definition)
 		window.CoCreate[name] = component.default ?? component;
-	}
-	if (isDefinition(existing)) cleanup(name);
-	if (existing === undefined || isDefinition(existing))
+
+	if (definition) {
+		delete definition.callback;
+		cleanup(name);
 		dispatchComponentLoaded(name);
+	} else if (existing === undefined && current === undefined) {
+		dispatchComponentLoaded(name);
+	}
 	return window.CoCreate[name];
 }
 
