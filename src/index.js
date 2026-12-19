@@ -44,7 +44,7 @@ function isDefinition(component) {
 		typeof component?.load === "function";
 }
 
-function register(name, callback) {
+function register(name, callback, retry = true) {
 	window.CoCreate ??= {};
 	let pending;
 	const definition = {
@@ -68,7 +68,8 @@ function register(name, callback) {
 					return component;
 				})
 				.catch(error => {
-					window.CoCreate[name] = definition;
+					if (retry) window.CoCreate[name] = definition;
+					else delete window.CoCreate[name];
 					pending = undefined;
 					throw error;
 				});
@@ -109,7 +110,7 @@ export async function dependency(name, promise) {
 		Promise.resolve(promise).catch(() => {});
 		return isDefinition(component) ? component.load() : component;
 	}
-	return register(name, () => promise).load();
+	return register(name, () => promise, false).load();
 }
 
 function dispatchComponentLoaded(name) {
