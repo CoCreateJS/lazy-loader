@@ -44,10 +44,8 @@ function isDefinition(component) {
 		typeof component?.load === "function";
 }
 
-export async function lazyLoad(name, selector, callback) {
+function register(name, callback) {
 	window.CoCreate ??= {};
-	if (window.CoCreate[name] !== undefined) return window.CoCreate[name];
-
 	let pending;
 	const definition = {
 		callback,
@@ -57,16 +55,35 @@ export async function lazyLoad(name, selector, callback) {
 				return Promise.resolve(window.CoCreate[name]);
 
 			pending = Promise.resolve()
-				.then(() => {
-					if (window.CoCreate[name] !== definition) return window.CoCreate[name];
-					return dependency(name, Promise.resolve().then(() => definition.callback()));
+				.then(callback)
+				.then(async module => {
+					const initialized = typeof module.init === "function"
+						? await module.init() : undefined;
+					const current = window.CoCreate[name];
+					const component = current !== undefined && current !== definition
+						? current : module.default ?? initialized ?? module;
+					window.CoCreate[name] = component;
+					cleanup(name);
+					dispatchComponentLoaded(name);
+					return component;
 				})
-				.finally(() => { pending = undefined; });
+				.catch(error => {
+					window.CoCreate[name] = definition;
+					pending = undefined;
+					throw error;
+				});
 			return pending;
 		}
 	};
 	window.CoCreate[name] = definition;
+	return definition;
+}
 
+export async function lazyLoad(name, selector, callback) {
+	window.CoCreate ??= {};
+	if (window.CoCreate[name] !== undefined) return window.CoCreate[name];
+
+	const definition = register(name, callback);
 	if (selector) {
 		if (document.querySelector(selector)) return definition.load();
 		listen(name, selector, definition);
@@ -85,22 +102,14 @@ export function load(name) {
 
 export async function dependency(name, promise) {
 	window.CoCreate ??= {};
-	const existing = window.CoCreate[name];
-	const component = await promise;
-	const current = window.CoCreate[name];
-	const definition = isDefinition(existing) ? existing :
-		isDefinition(current) ? current : undefined;
-	if (current === undefined || current === definition)
-		window.CoCreate[name] = component.default ?? component;
-
-	if (definition) {
-		delete definition.callback;
-		cleanup(name);
-		dispatchComponentLoaded(name);
-	} else if (existing === undefined && current === undefined) {
-		dispatchComponentLoaded(name);
+	const component = window.CoCreate[name];
+	if (component !== undefined) {
+		// The supplied import may already be running. Observe its rejection
+		// even when an existing registration owns the loading lifecycle.
+		Promise.resolve(promise).catch(() => {});
+		return isDefinition(component) ? component.load() : component;
 	}
-	return window.CoCreate[name];
+	return register(name, () => promise).load();
 }
 
 function dispatchComponentLoaded(name) {
