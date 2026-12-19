@@ -1,12 +1,10 @@
 import observer from "@cocreate/observer";
 
-const registrations = new Map();
-
-function listen(name, selector) {
+function listen(name, selector, definition) {
 	const addedNodesObserverName = name + "LazyloadAddedNodesObserver";
 	const attributesObserverName = name + "LazyloadAttributesObserver";
 	function observerCallback() {
-		load(name).catch(error => console.error("error lazy loading chunk: ", error));
+		definition.load().catch(error => console.error("error lazy loading chunk: ", error));
 	}
 
 	observer.init({
@@ -41,47 +39,58 @@ function listen(name, selector) {
 		});
 }
 
+function isDefinition(component) {
+	return typeof component?.callback === "function" &&
+		typeof component?.load === "function";
+}
+
 export async function lazyLoad(name, selector, callback) {
-	if (!window.CoCreate) window.CoCreate = {};
+	window.CoCreate ??= {};
 	if (window.CoCreate[name] !== undefined) return window.CoCreate[name];
-	if (!registrations.has(name)) {
-		registrations.set(name, { callback, pending: undefined });
-		if (selector && !document.querySelector(selector)) listen(name, selector);
+
+	let pending;
+	const definition = {
+		callback,
+		load() {
+			if (pending) return pending;
+			if (window.CoCreate[name] !== definition)
+				return Promise.resolve(window.CoCreate[name]);
+
+			pending = Promise.resolve()
+				.then(() => dependency(name, definition.callback()))
+				.finally(() => { pending = undefined; });
+			return pending;
+		}
+	};
+	window.CoCreate[name] = definition;
+
+	if (selector) {
+		if (document.querySelector(selector)) return definition.load();
+		listen(name, selector, definition);
 	}
-	if (selector && document.querySelector(selector)) return load(name);
 }
 
 function cleanup(name) {
 	observer.uninit(name + "LazyloadAddedNodesObserver");
 	observer.uninit(name + "LazyloadAttributesObserver");
-	registrations.delete(name);
 }
 
 export function load(name) {
-	const registration = registrations.get(name);
-	if (registration?.pending) return registration.pending;
-	if (window.CoCreate?.[name] !== undefined) {
-		if (registration) cleanup(name);
-		return window.CoCreate[name];
-	}
-	if (!registration) return;
-	registration.pending = Promise.resolve()
-		.then(() => dependency(name, registration.callback()))
-		.then(component => {
-			cleanup(name);
-			return component;
-		})
-		.finally(() => { registration.pending = undefined; });
-	return registration.pending;
+	const component = window.CoCreate?.[name];
+	return isDefinition(component) ? component.load() : component;
 }
 
 export async function dependency(name, promise) {
-	if (!window.CoCreate) window.CoCreate = {};
+	window.CoCreate ??= {};
 	const existing = window.CoCreate[name];
 	const component = await promise;
-	if (window.CoCreate[name] === undefined)
+	if (window.CoCreate[name] === undefined ||
+		(window.CoCreate[name] === existing && isDefinition(existing))) {
 		window.CoCreate[name] = component.default ?? component;
-	if (existing === undefined) dispatchComponentLoaded(name);
+	}
+	if (isDefinition(existing)) cleanup(name);
+	if (existing === undefined || isDefinition(existing))
+		dispatchComponentLoaded(name);
 	return window.CoCreate[name];
 }
 
