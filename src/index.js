@@ -24,7 +24,6 @@ function isDefinition(component) {
 }
 
 function register(name, callback, retry = true) {
-	window.CoCreate ??= {};
 	let pending;
 	const definition = {
 		callback,
@@ -86,7 +85,7 @@ export async function dependency(name, promise) {
 		// The supplied import may already be running. Observe its rejection
 		// even when an existing registration owns the loading lifecycle.
 		Promise.resolve(promise).catch(() => {});
-		return isDefinition(component) ? component.load() : component;
+		return load(name);
 	}
 	return register(name, () => promise, false).load();
 }
