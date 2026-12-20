@@ -1,42 +1,21 @@
 import observer from "@cocreate/observer";
 
 function listen(name, selector, definition) {
-	const addedNodesObserverName = name + "LazyloadAddedNodesObserver";
-	const attributesObserverName = name + "LazyloadAttributesObserver";
-	function observerCallback() {
-		definition.load().catch(error => console.error("error lazy loading chunk: ", error));
+	const attributeFilter = [];
+	for (const part of selector.split(",")) {
+		const match = part.trim().match(/^\[([\w-]+)/);
+		if (match) attributeFilter.push(match[1]);
 	}
 
 	observer.init({
-		name: addedNodesObserverName,
-		types: ["addedNodes"],
+		name: name + "LazyLoad",
+		types: attributeFilter.length ? ["addedNodes", "attributes"] : ["addedNodes"],
 		selector,
-		callback: observerCallback
-	});
-
-	let selectorAttributes = [];
-	let attributes = selector.split(",");
-	for (let attribute of attributes) {
-		let attr = attribute.trim();
-		if (attr.startsWith("[")) {
-			let pos = attr.indexOf("*");
-			if (pos == -1) pos = attr.indexOf("=");
-			if (pos !== -1) {
-				attr = attr.slice(1, pos);
-			} else {
-				attr = attr.slice(1, -1);
-			}
-			selectorAttributes.push(attr);
+		attributeFilter,
+		callback() {
+			definition.load().catch(error => console.error("error lazy loading chunk: ", error));
 		}
-	}
-	if (selectorAttributes.length > 0)
-		observer.init({
-			name: attributesObserverName,
-			types: ["attributes"],
-			attributeFilter: selectorAttributes,
-			selector,
-			callback: observerCallback
-		});
+	});
 }
 
 function isDefinition(component) {
@@ -92,8 +71,7 @@ export async function lazyLoad(name, selector, callback) {
 }
 
 function cleanup(name) {
-	observer.uninit(name + "LazyloadAddedNodesObserver");
-	observer.uninit(name + "LazyloadAttributesObserver");
+	observer.uninit(name + "LazyLoad");
 }
 
 export function load(name) {
