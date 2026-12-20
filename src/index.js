@@ -41,8 +41,10 @@ function register(name, callback, retry = true) {
 					const component = current !== undefined && current !== definition
 						? current : module.default ?? initialized ?? module;
 					window.CoCreate[name] = component;
-					cleanup(name);
-					dispatchComponentLoaded(name);
+					observer.uninit(name + "LazyLoad");
+					document.dispatchEvent(new CustomEvent(name + "Loaded", {
+						detail: { name }
+					}));
 					return component;
 				})
 				.catch(error => {
@@ -69,10 +71,6 @@ export async function lazyLoad(name, selector, callback) {
 	}
 }
 
-function cleanup(name) {
-	observer.uninit(name + "LazyLoad");
-}
-
 export function load(name) {
 	const component = window.CoCreate?.[name];
 	return isDefinition(component) ? component.load() : component;
@@ -88,14 +86,6 @@ export async function dependency(name, promise) {
 		return load(name);
 	}
 	return register(name, () => promise, false).load();
-}
-
-function dispatchComponentLoaded(name) {
-	document.dispatchEvent(
-		new CustomEvent(name + "Loaded", {
-			detail: { name }
-		})
-	);
 }
 
 /**
