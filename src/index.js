@@ -2,9 +2,8 @@ import observer from "@cocreate/observer";
 
 function listen(name, selector, definition) {
 	const attributeFilter = [];
-	for (const part of selector.split(",")) {
-		const match = part.trim().match(/^\[([\w-]+)/);
-		if (match) attributeFilter.push(match[1]);
+	for (const match of selector.matchAll(/\[\s*([\w-]+)/g)) {
+		attributeFilter.push(match[1]);
 	}
 
 	observer.init({
