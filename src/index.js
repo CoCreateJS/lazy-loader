@@ -1,42 +1,20 @@
 import observer from "@cocreate/observer";
 
 function listen(name, selector, definition) {
-	const addedNodesObserverName = name + "LazyloadAddedNodesObserver";
-	const attributesObserverName = name + "LazyloadAttributesObserver";
-	function observerCallback() {
-		definition.load().catch(error => console.error("error lazy loading chunk: ", error));
+	const attributeFilter = [];
+	for (const match of selector.matchAll(/\[\s*([\w-]+)/g)) {
+		attributeFilter.push(match[1]);
 	}
 
 	observer.init({
-		name: addedNodesObserverName,
-		types: ["addedNodes"],
+		name: name + "LazyLoad",
+		types: attributeFilter.length ? ["addedNodes", "attributes"] : ["addedNodes"],
 		selector,
-		callback: observerCallback
-	});
-
-	let selectorAttributes = [];
-	let attributes = selector.split(",");
-	for (let attribute of attributes) {
-		let attr = attribute.trim();
-		if (attr.startsWith("[")) {
-			let pos = attr.indexOf("*");
-			if (pos == -1) pos = attr.indexOf("=");
-			if (pos !== -1) {
-				attr = attr.slice(1, pos);
-			} else {
-				attr = attr.slice(1, -1);
-			}
-			selectorAttributes.push(attr);
+		attributeFilter,
+		callback() {
+			definition.load().catch(error => console.error("error lazy loading chunk: ", error));
 		}
-	}
-	if (selectorAttributes.length > 0)
-		observer.init({
-			name: attributesObserverName,
-			types: ["attributes"],
-			attributeFilter: selectorAttributes,
-			selector,
-			callback: observerCallback
-		});
+	});
 }
 
 function isDefinition(component) {
@@ -45,7 +23,6 @@ function isDefinition(component) {
 }
 
 function register(name, callback, retry = true) {
-	window.CoCreate ??= {};
 	let pending;
 	const definition = {
 		callback,
@@ -63,8 +40,10 @@ function register(name, callback, retry = true) {
 					const component = current !== undefined && current !== definition
 						? current : module.default ?? initialized ?? module;
 					window.CoCreate[name] = component;
-					cleanup(name);
-					dispatchComponentLoaded(name);
+					observer.uninit(name + "LazyLoad");
+					document.dispatchEvent(new CustomEvent(name + "Loaded", {
+						detail: { name }
+					}));
 					return component;
 				})
 				.catch(error => {
@@ -91,11 +70,6 @@ export async function lazyLoad(name, selector, callback) {
 	}
 }
 
-function cleanup(name) {
-	observer.uninit(name + "LazyloadAddedNodesObserver");
-	observer.uninit(name + "LazyloadAttributesObserver");
-}
-
 export function load(name) {
 	const component = window.CoCreate?.[name];
 	return isDefinition(component) ? component.load() : component;
@@ -108,17 +82,9 @@ export async function dependency(name, promise) {
 		// The supplied import may already be running. Observe its rejection
 		// even when an existing registration owns the loading lifecycle.
 		Promise.resolve(promise).catch(() => {});
-		return isDefinition(component) ? component.load() : component;
+		return load(name);
 	}
 	return register(name, () => promise, false).load();
-}
-
-function dispatchComponentLoaded(name) {
-	document.dispatchEvent(
-		new CustomEvent(name + "Loaded", {
-			detail: { name }
-		})
-	);
 }
 
 /**
